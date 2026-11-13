@@ -3,9 +3,74 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
-@theme inline {
-    --font-sans:
-        Instrument Sans, ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-canvas: #f8fafc;
+    --color-surface: #ffffff;
+    --color-brand: #4f46e5;
+    --color-brand-hover: #4338ca;
+    --color-muted: #f1f5f9;
+    --color-ink: #0f172a;
+    --color-subtle: #64748b;
+    --color-line: #e2e8f0;
+    --color-success: #10b981;
+    --color-warning: #f59e0b;
+    --color-danger: #ef4444;
+    --color-info: #0ea5e9;
+    --color-success-ink: #047857;
+    --color-warning-ink: #92400e;
+    --color-danger-ink: #b91c1c;
+    --color-info-ink: #0369a1;
+}
+
+@layer base {
+    :root {
+        color-scheme: light;
+    }
+    body {
+        @apply bg-canvas text-ink antialiased;
+    }
+    button,
+    input,
+    textarea,
+    select {
+        font: inherit;
+    }
+    button:not(:disabled),
+    select {
+        cursor: pointer;
+    }
+    button,
+    a,
+    input,
+    textarea,
+    select {
+        -webkit-tap-highlight-color: transparent;
+    }
+    :focus-visible {
+        outline: 2px solid var(--color-brand);
+        outline-offset: 4px;
+    }
+    ::selection {
+        background: var(--color-brand);
+        color: var(--color-surface);
+    }
+}
+
+@layer components {
+    .panel {
+        @apply rounded-xl border border-line bg-surface shadow-xs;
+    }
+    .button-primary {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-surface transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .button-secondary {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-muted;
+    }
+    .field {
+        @apply w-full rounded-lg border border-line bg-surface px-3.5 py-3 text-sm text-ink placeholder:text-subtle focus:border-brand focus:outline-2 focus:outline-offset-2 focus:outline-brand/20;
+    }
+    .eyebrow {
+        @apply text-xs font-semibold tracking-widest text-subtle uppercase;
+    }
 }
