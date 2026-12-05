@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\SupportTicketController;
@@ -12,6 +13,7 @@ Route::middleware('guest')->group(function (): void {
 });
 Route::middleware('auth')->group(function (): void {
     Route::get('/home', [HomeController::class, 'index'])->name('workspace');
+    Route::post('/chat/messages', [ChatController::class, 'store'])->middleware('throttle:10,1')->block(130, 10)->name('chat-store');
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
     Route::get('/tickets', [SupportTicketController::class, 'index'])->name('my-support-tickets');
     Route::get('/tickets/{ticket}', [SupportTicketController::class, 'show'])->whereNumber('ticket')->name('my-support-tickets-show');

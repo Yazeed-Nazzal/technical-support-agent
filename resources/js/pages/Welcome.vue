@@ -11,6 +11,7 @@ import type { Ticket, TicketPage, TicketFilters } from '@/types/tickets';
 withDefaults(
     defineProps<{
         view: 'chat' | 'tickets' | 'team';
+        chatMessages?: { role: 'user' | 'assistant'; content: string }[];
         tickets?: TicketPage;
         selectedTicket?: Ticket | null;
         filters?: TicketFilters;
@@ -183,7 +184,10 @@ const initials = computed(() =>
                         v-if="view === 'chat'"
                         class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_240px]"
                     >
-                        <ChatPanel :name="user.name" />
+                        <ChatPanel
+                            :name="user.name"
+                            :initial-messages="chatMessages"
+                        />
                         <aside class="space-y-5">
                             <section class="panel p-5">
                                 <p class="eyebrow">How we can help</p>

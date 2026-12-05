@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** @property CarbonInterface|null $resolved_at */
-#[Fillable(['ticket_number', 'user_id', 'order_id', 'assigned_to', 'category', 'priority', 'status', 'subject', 'description', 'source', 'resolution_notes', 'resolved_at'])]
+#[Fillable(['ticket_number', 'idempotency_key', 'user_id', 'order_id', 'assigned_to', 'category', 'priority', 'status', 'subject', 'description', 'source', 'resolution_notes', 'resolved_at'])]
 class SupportTicket extends Model
 {
     /** @use HasFactory<SupportTicketFactory> */
