@@ -3,6 +3,7 @@
 namespace App\Ai\Tools;
 
 use App\Models\User;
+use App\Services\AgentRunBudget;
 use App\Services\OrderService;
 use App\Traits\ToolResponseTrait;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -15,7 +16,7 @@ class CheckEnrollment implements Tool
     use ToolResponseTrait;
 
     /** Bind the trusted student for order and enrollment lookups. */
-    public function __construct(private readonly User $user, private readonly OrderService $orders) {}
+    public function __construct(private readonly User $user, private readonly OrderService $orders, private readonly ?AgentRunBudget $budget = null) {}
 
     /** Explain the identifiers required to check enrollment for a purchased course. */
     public function description(): string
@@ -26,6 +27,10 @@ class CheckEnrollment implements Tool
     /** Check ownership and course membership before looking up the student's enrollment. */
     public function handle(Request $request): string
     {
+        if ($this->budget?->allowsTool() === false) {
+            return $this->errorResponse('AGENT_LIMIT_REACHED', 'The support chat execution budget was reached.');
+        }
+
         $request->validate(['order_id' => 'required|integer|min:1', 'course_id' => 'required|integer|min:1']);
         try {
             $order = $this->orders->findForUser($this->user, $request->integer('order_id'));

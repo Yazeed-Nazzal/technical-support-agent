@@ -14,7 +14,14 @@ const form = useHttp<
     { message: string; request_id: string },
     {
         status: boolean;
-        data: { reply: string; ticket_preview: TicketPreview | null };
+        data: {
+            assistant_reply: {
+                type: 'answer' | 'needs_information' | 'diagnosis';
+                message: string;
+                missing_fields: string[];
+            };
+            ticket_preview: TicketPreview | null;
+        };
     }
 >({ message: '', request_id: '' });
 type TicketPreview = {
@@ -83,7 +90,10 @@ async function sendMessage(): Promise<void> {
             onSuccess: (response) => {
                 messages.value.push(
                     { role: 'user', content: pendingMessage.value },
-                    { role: 'assistant', content: response.data.reply },
+                    {
+                        role: 'assistant',
+                        content: response.data.assistant_reply.message,
+                    },
                 );
                 if (response.data.ticket_preview) {
                     preview.value = {

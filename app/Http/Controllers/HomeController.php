@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Ai\Agents\TechnicalSupportAgent;
 use App\Ai\Tools\CreateSupportTicket;
 use App\Models\User;
+use App\Services\ChatReply;
 use App\Services\TicketApprovalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,7 +58,7 @@ class HomeController extends Controller
 
         return [
             'role' => $message->role,
-            'content' => $preparedTicket ? TicketApprovalService::STUDENT_PROMPT : ($message->content ?? ''),
+            'content' => $preparedTicket ? TicketApprovalService::STUDENT_PROMPT : ($message->role === 'assistant' ? ChatReply::fromStored($message->content ?? '')['message'] : ($message->content ?? '')),
         ];
     }
 }

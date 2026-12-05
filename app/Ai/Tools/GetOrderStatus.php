@@ -4,6 +4,7 @@ namespace App\Ai\Tools;
 
 use App\Models\OrderItem;
 use App\Models\User;
+use App\Services\AgentRunBudget;
 use App\Services\OrderService;
 use App\Traits\ToolResponseTrait;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -17,7 +18,7 @@ class GetOrderStatus implements Tool
     use ToolResponseTrait;
 
     /** Bind the trusted user and the service used for ownership-scoped order lookups. */
-    public function __construct(private readonly User $user, private readonly OrderService $orders) {}
+    public function __construct(private readonly User $user, private readonly OrderService $orders, private readonly ?AgentRunBudget $budget = null) {}
 
     /** Describe the ownership-scoped order lookup available to the agent. */
     public function description(): string
@@ -28,6 +29,10 @@ class GetOrderStatus implements Tool
     /** Return the owned order as JSON, without disclosing orders owned by other users. */
     public function handle(Request $request): string
     {
+        if ($this->budget?->allowsTool() === false) {
+            return $this->errorResponse('AGENT_LIMIT_REACHED', 'The support chat execution budget was reached.');
+        }
+
         $request->validate([
             'order_id' => ['nullable', 'required_without:order_number', 'prohibits:order_number', 'integer', 'min:1'],
             'order_number' => ['nullable', 'required_without:order_id', 'prohibits:order_id', 'string', 'max:255'],

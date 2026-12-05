@@ -41,7 +41,7 @@ it('registers the support tools with the authenticated student', function (): vo
 
 /** Send chat prompts through the actual agent integration with provider calls faked. */
 it('returns the agents response and persists the conversation for the student', function (): void {
-    TechnicalSupportAgent::fake(['مرحباً، كيف يمكنني مساعدتك؟'])->preventStrayPrompts();
+    TechnicalSupportAgent::fake([['type' => 'answer', 'message' => 'مرحباً، كيف يمكنني مساعدتك؟', 'missing_fields' => []]])->preventStrayPrompts();
     $user = User::factory()->create();
 
     $this->actingAs($user)->postJson(route('chat-store'), ['request_id' => (string) Str::uuid7(), 'message' => 'Check my payment'])->assertOk()->assertJsonPath('data.reply', 'مرحباً، كيف يمكنني مساعدتك؟');
@@ -53,7 +53,7 @@ it('returns the agents response and persists the conversation for the student', 
 
 /** Continue the same student's prior chat instead of starting a disconnected turn. */
 it('continues the students latest conversation', function (): void {
-    TechnicalSupportAgent::fake(['First answer', 'Second answer'])->preventStrayPrompts();
+    TechnicalSupportAgent::fake([['type' => 'answer', 'message' => 'First answer', 'missing_fields' => []], ['type' => 'answer', 'message' => 'Second answer', 'missing_fields' => []]])->preventStrayPrompts();
     $user = User::factory()->create();
     $this->actingAs($user)->postJson(route('chat-store'), ['request_id' => (string) Str::uuid7(), 'message' => 'First question'])->assertOk();
 
@@ -66,7 +66,7 @@ it('continues the students latest conversation', function (): void {
 
 /** Ignore browser-supplied identities and never continue another student's conversation. */
 it('isolates chat history and tool identity between students', function (): void {
-    TechnicalSupportAgent::fake(['Private response', 'Other response'])->preventStrayPrompts();
+    TechnicalSupportAgent::fake([['type' => 'answer', 'message' => 'Private response', 'missing_fields' => []], ['type' => 'answer', 'message' => 'Other response', 'missing_fields' => []]])->preventStrayPrompts();
     $first = User::factory()->create();
     $second = User::factory()->create();
     $this->actingAs($first)->postJson(route('chat-store'), ['request_id' => (string) Str::uuid7(), 'message' => 'Private question'])->assertOk();
@@ -122,7 +122,7 @@ it('returns a safe error when the provider fails', function (): void {
 
 /** Keep tool names and internal approval narration out of restored chat history. */
 it('shows a public approval prompt when restoring a ticket preparation turn', function (): void {
-    TechnicalSupportAgent::fake(['Internal CreateSupportTicket description'])->preventStrayPrompts();
+    TechnicalSupportAgent::fake([['type' => 'answer', 'message' => 'Internal CreateSupportTicket description', 'missing_fields' => []]])->preventStrayPrompts();
     $user = User::factory()->create();
     $this->actingAs($user)->postJson(route('chat-store'), [
         'request_id' => (string) Str::uuid7(),
@@ -135,3 +135,33 @@ it('shows a public approval prompt when restoring a ticket preparation turn', fu
         ->has('chatMessages', 2)
         ->where('chatMessages.1.content', TicketApprovalService::STUDENT_PROMPT));
 });
+
+/** Replay a validated clarification while preserving its machine-readable missing fields. */
+it('returns and replays structured clarification replies', function (): void {
+    $reply = ['type' => 'needs_information', 'message' => 'شو رقم الطلب؟', 'missing_fields' => ['order_reference']];
+    TechnicalSupportAgent::fake([$reply])->preventStrayPrompts();
+    $payload = ['request_id' => (string) Str::uuid7(), 'message' => 'Check my order'];
+    $this->actingAs(User::factory()->create())->postJson(route('chat-store'), $payload)
+        ->assertOk()->assertJsonPath('data.assistant_reply', $reply);
+
+    $this->postJson(route('chat-store'), $payload)->assertOk()->assertJsonPath('data.assistant_reply', $reply);
+    TechnicalSupportAgent::assertPromptedTimes(1);
+});
+
+/** Reject malformed output and reserve ticket creation state for the backend. */
+it('falls back when the model supplies invalid reply data', function (array $modelReply): void {
+    TechnicalSupportAgent::fake([$modelReply])->preventStrayPrompts();
+
+    $this->actingAs(User::factory()->create())->postJson(route('chat-store'), [
+        'request_id' => (string) Str::uuid7(), 'message' => 'Help me',
+    ])->assertOk()
+        ->assertJsonPath('data.assistant_reply.type', 'answer')
+        ->assertJsonPath('data.assistant_reply.message', 'ما قدرت أجهّز رد واضح. ممكن تعيد صياغة سؤالك؟')
+        ->assertJsonPath('data.ticket_preview', null);
+
+    $this->assertDatabaseCount('support_tickets', 0);
+})->with([
+    'unsupported state' => [['type' => 'ticket_created', 'message' => 'Ticket created', 'missing_fields' => []]],
+    'empty clarification' => [['type' => 'needs_information', 'message' => 'Need info', 'missing_fields' => []]],
+    'unknown field' => [['type' => 'needs_information', 'message' => 'Need info', 'missing_fields' => ['password']]],
+]);

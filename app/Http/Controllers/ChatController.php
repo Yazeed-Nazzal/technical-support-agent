@@ -33,6 +33,6 @@ class ChatController extends Controller
             return response()->json(['status' => false, 'message' => 'Support assistant is temporarily unavailable. Please try again.'], 503);
         }
 
-        return response()->json(['status' => true, 'message' => 'success', 'data' => ['reply' => $reply, 'ticket_preview' => $approvals->preview($request->user(), $requestId)]]);
+        return response()->json(['status' => true, 'message' => 'success', 'data' => ['reply' => $reply['message'], 'assistant_reply' => $reply, 'ticket_preview' => $approvals->preview($request->user(), $requestId)]]);
     }
 }

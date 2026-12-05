@@ -7,25 +7,31 @@ use App\Ai\Tools\CreateSupportTicket;
 use App\Ai\Tools\GetOrderStatus;
 use App\Ai\Tools\GetPaymentStatus;
 use App\Models\User;
+use App\Services\AgentRunBudget;
+use App\Services\ChatReply;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Services\TicketApprovalService;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Concerns\RemembersConversations;
 use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Contracts\Conversational;
+use Laravel\Ai\Contracts\HasMiddleware;
+use Laravel\Ai\Contracts\HasStructuredOutput;
 use Laravel\Ai\Contracts\HasTools;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Promptable;
 use Laravel\Ai\Providers\Tools\ProviderTool;
 
 #[MaxSteps(6)]
-class TechnicalSupportAgent implements Agent, Conversational, HasTools
+class TechnicalSupportAgent implements Agent, Conversational, HasMiddleware, HasStructuredOutput, HasTools
 {
     use Promptable, RemembersConversations;
 
     /** Bind the authenticated student and services used by the available support tools. */
-    public function __construct(private readonly User $user, private readonly OrderService $orders, private readonly PaymentService $payments, private readonly TicketApprovalService $tickets, private readonly ?string $requestId = null) {}
+    public function __construct(private readonly User $user, private readonly OrderService $orders, private readonly PaymentService $payments, private readonly TicketApprovalService $tickets, private readonly ?string $requestId = null, private readonly ?AgentRunBudget $budget = null) {}
 
     /**
      * Get the instructions that the agent should follow.
@@ -63,6 +69,12 @@ class TechnicalSupportAgent implements Agent, Conversational, HasTools
         - Do not claim an action was performed unless a tool confirms it.
 
         Response rules:
+        - Use answer for a general reply, needs_information for a clarifying
+          question, and diagnosis for an explanation based on verified tool results.
+        - For needs_information, list the missing fields in missing_fields.
+          For all other replies use an empty list.
+        - Put student-facing Jordanian Arabic in message. Never claim approval or
+          ticket creation in model output. The application displays those outcomes.
         - Use everyday Jordanian Arabic with short sentences and familiar words.
           Be friendly, respectful and direct, without exaggerated slang or formal phrasing.
           Prefer expressions like "أهلين، كيف بقدر أساعدك؟", "شو رقم الطلب؟"
@@ -90,12 +102,36 @@ class TechnicalSupportAgent implements Agent, Conversational, HasTools
     }
 
     /**
+     * Define the model reply fields consumed by the chat endpoint.
+     *
+     * @return array<string, Type>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            'type' => $schema->string()->enum(ChatReply::TYPES)->required(),
+            'message' => $schema->string()->min(1)->max(2000)->required(),
+            'missing_fields' => $schema->array()->items($schema->string()->enum(ChatReply::MISSING_FIELDS))->max(3)->required(),
+        ];
+    }
+
+    /**
      * Get the tools available to the agent.
      *
      * @return list<Agent|Tool|ProviderTool>
      */
     public function tools(): iterable
     {
-        return [new GetOrderStatus($this->user, $this->orders), new GetPaymentStatus($this->user, $this->payments), new CheckEnrollment($this->user, $this->orders), new CreateSupportTicket($this->user, $this->tickets, $this->requestId)];
+        return [new GetOrderStatus($this->user, $this->orders, $this->budget), new GetPaymentStatus($this->user, $this->payments, $this->budget), new CheckEnrollment($this->user, $this->orders, $this->budget), new CreateSupportTicket($this->user, $this->tickets, $this->requestId, $this->budget)];
+    }
+
+    /**
+     * Apply the same deadline before each step of a bounded chat turn.
+     *
+     * @return list<AgentRunBudget>
+     */
+    public function middleware(): array
+    {
+        return $this->budget === null ? [] : [$this->budget];
     }
 }

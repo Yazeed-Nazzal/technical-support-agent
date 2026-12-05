@@ -22,7 +22,7 @@ it('returns payment attempts in chronological order for an owned order', functio
 
     expect(json_decode($response, true, flags: JSON_THROW_ON_ERROR))->toBe([
         'success' => true,
-        'data' => ['order_id' => $order->id, 'attempts' => [['status' => 'failed'], ['status' => 'paid']]],
+        'data' => ['order_id' => $order->id, 'status' => 'paid', 'attempts' => [['status' => 'failed'], ['status' => 'paid']]],
     ]);
 });
 
@@ -75,7 +75,7 @@ it('returns an empty attempts list for an owned order without payments', functio
     $response = $tool->handle(new Request(['order_id' => $order->id]));
 
     expect(json_decode($response, true, flags: JSON_THROW_ON_ERROR))->toBe([
-        'success' => true, 'data' => ['order_id' => $order->id, 'attempts' => []],
+        'success' => true, 'data' => ['order_id' => $order->id, 'status' => 'no_attempts', 'attempts' => []],
     ]);
 });
 
@@ -87,4 +87,24 @@ it('rejects invalid order arguments', function (array $arguments): void {
 })->with([
     'missing' => [[]], 'zero' => [['order_id' => 0]], 'negative' => [['order_id' => -1]],
     'order number' => [['order_id' => 'ORD-108']], 'fraction' => [['order_id' => 1.5]],
+]);
+
+/** Keep unsettled retries from overriding a paid or refunded transaction. */
+it('reports a deterministic order payment outcome', function (array $statuses, string $expected): void {
+    $user = User::factory()->create();
+    $order = Order::factory()->for($user)->create();
+    foreach ($statuses as $status) {
+        Payment::factory()->for($order)->create(['status' => $status]);
+    }
+
+    $tool = new GetPaymentStatus($user, new PaymentService(new OrderService));
+    $reply = json_decode($tool->handle(new Request(['order_id' => $order->id])), true);
+
+    expect($reply['data']['status'])->toBe($expected);
+})->with([
+    'later retry failed' => [['paid', 'failed'], 'paid'],
+    'refunded' => [['refunded', 'failed'], 'refunded'],
+    'repaid after refund' => [['refunded', 'paid'], 'paid'],
+    'pending retry' => [['failed', 'pending'], 'pending'],
+    'failed only' => [['failed'], 'failed'],
 ]);

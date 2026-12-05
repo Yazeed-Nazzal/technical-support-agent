@@ -3,6 +3,7 @@
 namespace App\Ai\Tools;
 
 use App\Models\User;
+use App\Services\AgentRunBudget;
 use App\Services\TicketApprovalService;
 use App\Traits\ToolResponseTrait;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -15,7 +16,7 @@ class CreateSupportTicket implements Tool
     use ToolResponseTrait;
 
     /** Bind the authenticated student and the service that creates their tickets. */
-    public function __construct(private readonly User $user, private readonly TicketApprovalService $tickets, private readonly ?string $requestId = null) {}
+    public function __construct(private readonly User $user, private readonly TicketApprovalService $tickets, private readonly ?string $requestId = null, private readonly ?AgentRunBudget $budget = null) {}
 
     /** Explain which issue details the agent must extract before creating a ticket. */
     public function description(): string
@@ -26,6 +27,10 @@ class CreateSupportTicket implements Tool
     /** Validate extracted details and prepare a preview for explicit student approval. */
     public function handle(Request $request): string
     {
+        if ($this->budget?->allowsTool() === false) {
+            return $this->errorResponse('AGENT_LIMIT_REACHED', 'The support chat execution budget was reached.');
+        }
+
         $request->validate([
             'order_id' => ['nullable', 'integer', 'min:1'],
             'category' => ['required', 'string', 'in:payment_issue,enrollment_issue,order_issue,other'],

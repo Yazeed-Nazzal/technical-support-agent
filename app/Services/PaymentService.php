@@ -27,4 +27,18 @@ class PaymentService
 
         return $order->payments()->orderBy('created_at')->orderBy('id')->get();
     }
+
+    /**
+     * Prefer any still-paid attempt, then a refund, then the latest unresolved or failed attempt.
+     *
+     * @param  Collection<int, Payment>  $attempts
+     */
+    public function status(Collection $attempts): string
+    {
+        return match (true) {
+            $attempts->contains('status', 'paid') => 'paid',
+            $attempts->contains('status', 'refunded') => 'refunded',
+            default => $attempts->last()->status ?? 'no_attempts',
+        };
+    }
 }

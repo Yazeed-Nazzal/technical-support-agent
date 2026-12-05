@@ -5,6 +5,7 @@ use App\Ai\Tools\CreateSupportTicket;
 use App\Models\ChatRequest;
 use App\Models\SupportTicket;
 use App\Models\User;
+use App\Services\ChatReply;
 use App\Services\OrderService;
 use App\Services\SupportTicketService;
 use App\Services\TicketApprovalService;
@@ -20,7 +21,7 @@ beforeEach(function (): void {
 
 /** Replay a completed message without another AI invocation or conversation turn. */
 it('replays completed requests for the same student', function (): void {
-    TechnicalSupportAgent::fake(['Saved reply'])->preventStrayPrompts();
+    TechnicalSupportAgent::fake([['type' => 'answer', 'message' => 'Saved reply', 'missing_fields' => []]])->preventStrayPrompts();
     $user = User::factory()->create();
     $payload = ['request_id' => (string) Str::uuid7(), 'message' => 'Help me'];
     $this->actingAs($user)->postJson(route('chat-store'), $payload)->assertOk()->assertJsonPath('data.reply', 'Saved reply');
@@ -34,7 +35,7 @@ it('replays completed requests for the same student', function (): void {
 
 /** Reject changed content under an already-used key rather than returning an unrelated answer. */
 it('rejects reuse of a request id with a different message', function (): void {
-    TechnicalSupportAgent::fake(['Saved reply'])->preventStrayPrompts();
+    TechnicalSupportAgent::fake([['type' => 'answer', 'message' => 'Saved reply', 'missing_fields' => []]])->preventStrayPrompts();
     $user = User::factory()->create();
     $key = (string) Str::uuid7();
     $this->actingAs($user)->postJson(route('chat-store'), ['request_id' => $key, 'message' => 'First question'])->assertOk();
@@ -46,7 +47,7 @@ it('rejects reuse of a request id with a different message', function (): void {
 
 /** Treat the same browser key as independent work for different authenticated students. */
 it('scopes saved replies to the authenticated student', function (): void {
-    TechnicalSupportAgent::fake(['First private reply', 'Second private reply'])->preventStrayPrompts();
+    TechnicalSupportAgent::fake([['type' => 'answer', 'message' => 'First private reply', 'missing_fields' => []], ['type' => 'answer', 'message' => 'Second private reply', 'missing_fields' => []]])->preventStrayPrompts();
     $first = User::factory()->create();
     $second = User::factory()->create();
     $payload = ['request_id' => (string) Str::uuid7(), 'message' => 'Hello'];
@@ -137,7 +138,7 @@ it('preserves a single proposal across a provider retry', function (): void {
     $failed = false;
     $user = User::factory()->create();
     $key = (string) Str::uuid7();
-    TechnicalSupportAgent::fake(function (string $prompt) use (&$failed, $user, $key): string {
+    TechnicalSupportAgent::fake(function (string $prompt) use (&$failed, $user, $key): array {
         $tool = collect(TechnicalSupportAgent::make(user: $user, requestId: $key)->tools())->first(fn ($tool): bool => $tool instanceof CreateSupportTicket);
         $tool->handle(new Request(['category' => 'other', 'priority' => 'medium', 'subject' => 'Course access', 'description' => 'Course access failed.']));
         if (! $failed) {
@@ -145,7 +146,7 @@ it('preserves a single proposal across a provider retry', function (): void {
             throw new RuntimeException('Provider disconnected after ticket creation.');
         }
 
-        return 'Your ticket is ready.';
+        return ['type' => 'answer', 'message' => 'Your ticket is ready.', 'missing_fields' => []];
     });
     $payload = ['request_id' => $key, 'message' => 'Create a ticket please'];
     $this->actingAs($user)->postJson(route('chat-store'), $payload)->assertServiceUnavailable();
@@ -155,7 +156,7 @@ it('preserves a single proposal across a provider retry', function (): void {
 
     TechnicalSupportAgent::assertPromptedTimes(2);
     $this->assertDatabaseCount('support_tickets', 0);
-    expect(ChatRequest::firstOrFail()->reply)->toBe(TicketApprovalService::STUDENT_PROMPT);
+    expect(ChatReply::fromStored(ChatRequest::firstOrFail()->reply)['message'])->toBe(TicketApprovalService::STUDENT_PROMPT);
 });
 
 /** Do not accept replay keys that clients cannot safely reuse. */
