@@ -1,0 +1,79 @@
+{
+    "trace_id": "01a24cce-41d2-7144-961b-f3582608f87b",
+    "request_id": "01a24cce-41bb-7083-804b-d848f2e84541",
+    "conversation_id": "01a24cce-41e7-7049-a837-685afe37651f",
+    "user_id": 2,
+    "provider": "openai",
+    "model": "offline-fixture",
+    "started_at": "2026-12-06T19:21:55.410512Z",
+    "completed_at": "2026-12-06T19:21:55.461483Z",
+    "duration_ms": 51.0529,
+    "status": "succeeded",
+    "input": "دفعت مرتين على طلب ORD-108، أول مرة طلعتلي مشكلة. زبط الدفع بالمرة الثانية؟",
+    "structured_response": {
+        "type": "diagnosis",
+        "message": "دفعتك الثانية نجحت.",
+        "missing_fields": []
+    },
+    "user_visible_response": "حالة الطلب #8: مكتمل\nالدفع للطلب #8: ناجح",
+    "usage": null,
+    "usage_is_partial": null,
+    "error": null,
+    "tools": [
+        {
+            "invocation_id": "01a24cce-41f1-7133-8db2-a8da3f9c2688",
+            "name": "GetOrderStatus",
+            "sequence": 1,
+            "arguments": {
+                "order_id": null,
+                "order_number": "ORD-108"
+            },
+            "result": {
+                "success": true,
+                "data": {
+                    "order_id": 8,
+                    "status": "completed",
+                    "courses": [
+                        {
+                            "course_id": 2,
+                            "title": "Laravel Essentials"
+                        }
+                    ]
+                }
+            },
+            "started_at": "2026-12-06T19:21:55.442054Z",
+            "completed_at": "2026-12-06T19:21:55.454644Z",
+            "duration_ms": 12.2355,
+            "status": "succeeded",
+            "error": null
+        },
+        {
+            "invocation_id": "01a24cce-41ff-719b-84af-264bd5e56e17",
+            "name": "GetPaymentStatus",
+            "sequence": 2,
+            "arguments": {
+                "order_id": 8
+            },
+            "result": {
+                "success": true,
+                "data": {
+                    "order_id": 8,
+                    "status": "paid",
+                    "attempts": [
+                        {
+                            "status": "failed"
+                        },
+                        {
+                            "status": "paid"
+                        }
+                    ]
+                }
+            },
+            "started_at": "2026-12-06T19:21:55.455611Z",
+            "completed_at": "2026-12-06T19:21:55.456711Z",
+            "duration_ms": 1.0316,
+            "status": "succeeded",
+            "error": null
+        }
+    ]
+}

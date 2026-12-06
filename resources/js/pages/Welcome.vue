@@ -6,6 +6,7 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import SupportIcon from '@/components/SupportIcon.vue';
 import TicketPanel from '@/components/TicketPanel.vue';
 import { logout, workspace, mySupportTickets, supportTickets } from '@/routes';
+import { show as evaluationPlayground } from '@/routes/evaluation-playground';
 import type { Ticket, TicketPage, TicketFilters } from '@/types/tickets';
 
 withDefaults(
@@ -19,6 +20,9 @@ withDefaults(
     { selectedTicket: null },
 );
 const user = computed(() => usePage().props.auth.user);
+const canUseEvaluationPlayground = computed(
+    () => usePage().props.canUseEvaluationPlayground,
+);
 const role = computed(() =>
     user.value.role === 'student' ? 'student' : 'employee',
 );
@@ -134,6 +138,14 @@ const initials = computed(() =>
                             :href="supportTickets()"
                         >
                             <SupportIcon name="ticket" :size="19" />Team tickets
+                        </Link>
+                        <Link
+                            v-if="canUseEvaluationPlayground"
+                            :href="evaluationPlayground()"
+                            class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-subtle transition-colors hover:bg-muted hover:text-ink"
+                        >
+                            <SupportIcon name="spark" :size="19" />
+                            Evaluation playground
                         </Link>
                     </nav>
                     <div

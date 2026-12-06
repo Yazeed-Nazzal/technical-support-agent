@@ -7,6 +7,7 @@ use App\Ai\Tools\CreateSupportTicket;
 use App\Ai\Tools\GetOrderStatus;
 use App\Ai\Tools\GetPaymentStatus;
 use App\Models\User;
+use App\Services\AgentExecutionTrace;
 use App\Services\AgentRunBudget;
 use App\Services\ChatReply;
 use App\Services\OrderService;
@@ -31,7 +32,7 @@ class TechnicalSupportAgent implements Agent, Conversational, HasMiddleware, Has
     use Promptable, RemembersConversations;
 
     /** Bind the authenticated student and services used by the available support tools. */
-    public function __construct(private readonly User $user, private readonly OrderService $orders, private readonly PaymentService $payments, private readonly TicketApprovalService $tickets, private readonly ?string $requestId = null, private readonly ?AgentRunBudget $budget = null) {}
+    public function __construct(private readonly User $user, private readonly OrderService $orders, private readonly PaymentService $payments, private readonly TicketApprovalService $tickets, private readonly ?string $requestId = null, private readonly ?AgentRunBudget $budget = null, public readonly ?AgentExecutionTrace $executionTrace = null) {}
 
     /**
      * Get the instructions that the agent should follow.
@@ -122,7 +123,8 @@ class TechnicalSupportAgent implements Agent, Conversational, HasMiddleware, Has
      */
     public function tools(): iterable
     {
-        return [new GetOrderStatus($this->user, $this->orders, $this->budget), new GetPaymentStatus($this->user, $this->payments, $this->budget), new CheckEnrollment($this->user, $this->orders, $this->budget), new CreateSupportTicket($this->user, $this->tickets, $this->requestId, $this->budget)];
+        return [new GetOrderStatus($this->user, $this->orders, $this->budget), new GetPaymentStatus($this->user, $this->payments, $this->budget),
+            new CheckEnrollment($this->user, $this->orders, $this->budget), new CreateSupportTicket($this->user, $this->tickets, $this->requestId, $this->budget)];
     }
 
     /**

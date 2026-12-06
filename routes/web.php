@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\EvaluationPlaygroundController;
+use App\Http\Controllers\EvaluationReportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\SupportTicketController;
@@ -12,6 +14,11 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/login', [SessionController::class, 'store'])->middleware('throttle:20,1')->name('login-store');
 });
 Route::middleware('auth')->group(function (): void {
+    Route::prefix('evaluation-playground')->name('evaluation-playground.')->group(function (): void {
+        Route::get('/', [EvaluationPlaygroundController::class, 'show'])->name('show');
+        Route::post('/run', [EvaluationPlaygroundController::class, 'run'])->name('run');
+        Route::get('/reports/{run?}', [EvaluationReportController::class, 'show'])->name('report');
+    });
     Route::get('/home', [HomeController::class, 'index'])->name('workspace');
     Route::post('/chat/messages', [ChatController::class, 'store'])->middleware('throttle:10,1')->block(130, 10)->name('chat-store');
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
